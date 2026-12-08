@@ -1,0 +1,46 @@
+name: Build SpeedHUD IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build SpeedHUD (iOS 15 arm64)
+        run: |
+          xcodebuild \
+            -project SpeedHUD.xcodeproj \
+            -scheme SpeedHUD \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CONFIGURATION_BUILD_DIR="$PWD/build" \
+            build
+
+      - name: Ad-hoc sign & package IPA
+        run: |
+          codesign --force --deep --sign - --timestamp=none build/SpeedHUD.app
+          mkdir -p Payload
+          cp -R build/SpeedHUD.app Payload/
+          zip -r SpeedHUD.ipa Payload
+
+      - name: Upload SpeedHUD.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpeedHUD-iOS15-IPA
+          path: SpeedHUD.ipa
